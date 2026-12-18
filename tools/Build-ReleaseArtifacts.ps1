@@ -146,7 +146,7 @@ $installDirectoryCode
     {
         string scriptPath = Path.Combine(workingDirectory, scriptName);
         var startInfo = new ProcessStartInfo();
-        startInfo.FileName = "powershell.exe";
+        startInfo.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
         startInfo.Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\" " + arguments;
         startInfo.WorkingDirectory = workingDirectory;
         startInfo.UseShellExecute = false;
