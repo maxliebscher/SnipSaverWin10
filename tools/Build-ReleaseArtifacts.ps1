@@ -123,10 +123,26 @@ $installDirectoryCode
     {
         if (Directory.Exists(targetDirectory))
         {
-            Directory.Delete(targetDirectory, true);
-        }
+            foreach (string file in Directory.GetFiles(targetDirectory))
+            {
+                File.Delete(file);
+            }
 
-        Directory.CreateDirectory(targetDirectory);
+            foreach (string dir in Directory.GetDirectories(targetDirectory))
+            {
+                string name = Path.GetFileName(dir);
+                if (string.Equals(name, "portable-data", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                Directory.Delete(dir, true);
+            }
+        }
+        else
+        {
+            Directory.CreateDirectory(targetDirectory);
+        }
         string tempZip = Path.Combine(Path.GetTempPath(), "SnipSaverWin10-" + Guid.NewGuid().ToString("N") + ".zip");
         try
         {

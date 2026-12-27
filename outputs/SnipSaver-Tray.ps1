@@ -198,8 +198,16 @@ function Show-SnipSaverSettings {
             $controls.languageBox.SelectedIndex = 0
         }
         else {
-            $languageIndex = [Array]::IndexOf($languageItems.Value, $State.Config.language)
-            $controls.languageBox.SelectedIndex = if ($languageIndex -ge 0) { $languageIndex + 1 } else { 1 }
+            $languageIndex = [Array]::IndexOf(@($languageItems | ForEach-Object { $_.Value }), $State.Config.language)
+            $controls.languageBox.SelectedIndex = if ($languageIndex -ge 1 -and $languageIndex -lt $controls.languageBox.Items.Count) {
+                $languageIndex
+            }
+            elseif ($controls.languageBox.Items.Count -gt 1) {
+                1
+            }
+            else {
+                0
+            }
         }
 
         $controls.jpegQualityBox.Enabled = ($State.Config.outputFormat -eq 'jpg')
@@ -312,9 +320,11 @@ function Refresh-SnipSaverTrayUi {
     $restartItem.add_Click({
         $launcherName = if ($state.Portable) { 'Run-SnipSaver-Tray-Portable.cmd' } else { 'Run-SnipSaver-Tray.cmd' }
         $launcherPath = Join-Path $state.ScriptRoot $launcherName
-        Start-Process $launcherPath
-        $notifyIcon.Visible = $false
         $timer.Stop()
+        $notifyIcon.Visible = $false
+        Release-SnipSaverMutex -State $state -PropertyName 'CaptureMutex'
+        Release-SnipSaverMutex -State $state -PropertyName 'AppMutex'
+        Start-Process $launcherPath
         [System.Windows.Forms.Application]::Exit()
     })
 
@@ -333,7 +343,11 @@ function Refresh-SnipSaverTrayUi {
         [System.Windows.Forms.Application]::Exit()
     })
 
+    $oldIcon = $NotifyIcon.Icon
     $NotifyIcon.Icon = New-SnipSaverTrayIcon -State $State -Active:$State.Config.captureEnabled
+    if ($oldIcon) {
+        $oldIcon.Dispose()
+    }
     $NotifyIcon.Text = if ($State.Config.captureEnabled) {
         Get-SnipSaverText -State $State -Key 'tray.active'
     }
@@ -357,18 +371,22 @@ try {
     }
 
     $notifyIcon.ContextMenuStrip = $contextMenu
+    Refresh-SnipSaverTrayUi -State $state -NotifyIcon $notifyIcon -Menu $contextMenu
     $notifyIcon.Visible = $true
-    $notifyIcon.Icon = New-SnipSaverTrayIcon -State $state -Active:$state.Config.captureEnabled
     $timer.add_Tick({
         Invoke-SnipSaverCaptureTick -State $state
     })
     $timer.Start()
-    Refresh-SnipSaverTrayUi -State $state -NotifyIcon $notifyIcon -Menu $contextMenu
     [System.Windows.Forms.Application]::Run()
 }
 finally {
     $timer.Stop()
+    $oldIcon = $notifyIcon.Icon
     $notifyIcon.Visible = $false
+    $notifyIcon.Icon = $null
+    if ($oldIcon) {
+        $oldIcon.Dispose()
+    }
     $notifyIcon.Dispose()
     $timer.Dispose()
     Release-SnipSaverMutex -State $state -PropertyName 'CaptureMutex'
