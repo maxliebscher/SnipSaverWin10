@@ -6,6 +6,9 @@ namespace SnipSaver {
     public static class NativeMethods {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         public static extern uint GetClipboardSequenceNumber();
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        public static extern bool DestroyIcon(System.IntPtr hIcon);
     }
 }
 '@
@@ -670,7 +673,6 @@ function Invoke-SnipSaverCaptureTick {
         foreach ($file in Get-ChildItem -LiteralPath $State.SourcePath -File -ErrorAction SilentlyContinue) {
             Save-SnipSaverFileIfNew -State $State -File $file
         }
-        return
     }
 
     Save-SnipSaverClipboardIfNew -State $State
@@ -856,7 +858,14 @@ function New-SnipSaverTrayIcon {
         }
 
         $iconHandle = $bitmap.GetHicon()
-        return [System.Drawing.Icon]::FromHandle($iconHandle)
+        $tempIcon = [System.Drawing.Icon]::FromHandle($iconHandle)
+        try {
+            return [System.Drawing.Icon]$tempIcon.Clone()
+        }
+        finally {
+            $tempIcon.Dispose()
+            [void][SnipSaver.NativeMethods]::DestroyIcon($iconHandle)
+        }
     }
     finally {
         $pen.Dispose()
